@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X-Ray Tube Simulator (Responsive)</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden; /* ซ่อนสโครลบาร์ */
+            background-color: #0d0d0d;
+        }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            color: white; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center;
+            padding: 10px;
+        }
+        .canvas-container { 
+            background-color: #000; 
+            border: 2px solid #333; 
+            border-radius: 20px; 
+            padding: 10px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.9); 
+            margin-bottom: 12px;
+            width: 100%;
+            max-width: 640px;
+            display: flex;
+            justify-content: center;
+        }
+        canvas { 
+            background-color: #000; 
+            border-radius: 14px; 
+            display: block; 
+            width: 100%;
+            height: auto;
+            max-width: 620px;
+        }
+        .controls { 
+            display: flex; 
+            gap: 15px; 
+            background: #1a1a1a; 
+            padding: 12px 20px; 
+            border-radius: 14px; 
+            border: 1px solid #333; 
+            align-items: center; 
+            justify-content: center;
+            flex-wrap: wrap;
+            width: 100%;
+            max-width: 640px;
+        }
+        .control-group { display: flex; flex-direction: column; align-items: center; font-size: 13px; }
+        .control-group label { margin-bottom: 4px; font-weight: bold; color: #ddd; }
+        .control-group b { color: #ffcc00; }
+        button { padding: 10px 22px; font-size: 14px; background-color: #d9534f; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: all 0.2s; }
+        button:hover { background-color: #c9302c; transform: scale(1.03); }
+        input[type=range] { width: 120px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="canvas-container">
+        <canvas id="xrayCanvas" width="620" height="300"></canvas>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>แรงดันไฟฟ้า (kVp): <b id="kvpVal">100</b></label>
+            <input type="range" id="kvp" min="40" max="150" value="100">
+        </div>
+        <div class="control-group">
+            <label>กระแสไฟฟ้า (mAs): <b id="masVal">50</b></label>
+            <input type="range" id="mas" min="10" max="100" value="50">
+        </div>
+        <button id="exposeBtn">Expose / ยิงรังสีเอกซ์</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('xrayCanvas');
+        const ctx = canvas.getContext('2d');
+        const kvpSlider = document.getElementById('kvp');
+        const masSlider = document.getElementById('mas');
+        const kvpVal = document.getElementById('kvpVal');
+        const masVal = document.getElementById('masVal');
+        const exposeBtn = document.getElementById('exposeBtn');
+
+        let particles = [];
+        let photons = [];
+        let isExposing = false;
+        let anodeAngle = 0;
+
+        kvpSlider.oninput = () => kvpVal.innerText = kvpSlider.value;
+        masSlider.oninput = () => masVal.innerText = masSlider.value;
+
+        exposeBtn.onclick = () => {
+            if (isExposing) return;
+            isExposing = true;
+            let mAs = parseInt(masSlider.value);
+            let kvp = parseInt(kvpSlider.value);
+            
+            let totalParticles = Math.floor(mAs * 1.8);
+            let count = 0;
+            
+            let spawnInterval = setInterval(() => {
+                if (count < totalParticles) {
+                    for (let i = 0; i < 3; i++) {
+                        particles.push({
+                            x: 122 + (Math.random() - 0.5) * 12,
+                            y: 150 + (Math.random() - 0.5) * 18,
+                            state: 'cloud',
+                            hoverTimer: Math.random() * 25 + 15,
+                            speed: (kvp / 150) * 3 + 1.2,
+                            active: true
+                        });
+                        count++;
+                    }
+                } else {
+                    clearInterval(spawnInterval);
+                }
+            }, 20);
+            
+            setTimeout(() => { isExposing = false; }, 2500);
+        };
+
+        function drawTube() {
+            ctx.strokeStyle = "#333333";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(40, 30, 540, 240, 30);
+            ctx.stroke();
+
+            ctx.fillStyle = "#5a6578";
+            ctx.fillRect(80, 125, 40, 50);
+
+            ctx.strokeStyle = "#ffaa00";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(120, 135);
+            ctx.lineTo(125, 142);
+            ctx.lineTo(120, 150);
+            ctx.lineTo(125, 158);
+            ctx.lineTo(120, 165);
+            ctx.stroke();
+            
+            let masFactor = parseInt(masSlider.value) / 100;
+            ctx.globalAlpha = masFactor * 0.6;
+            ctx.fillStyle = "#ff6600";
+            ctx.beginPath();
+            ctx.arc(122, 150, 15 + masFactor * 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+
+            ctx.fillStyle = "#4a5568";
+            ctx.fillRect(490, 140, 70, 20);
+
+            ctx.save();
+            ctx.translate(470, 150);
+            
+            ctx.fillStyle = "#718096";
+            ctx.beginPath();
+            ctx.moveTo(0, -75);
+            ctx.lineTo(-25, -45);
+            ctx.lineTo(-25, 45);
+            ctx.lineTo(0, 75);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#a0aec0";
+            ctx.beginPath();
+            ctx.moveTo(-25, -45);
+            ctx.lineTo(-40, -25);
+            ctx.lineTo(-40, 25);
+            ctx.lineTo(-25, 45);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = "rgba(45, 55, 72, 0.6)";
+            ctx.lineWidth = 2.5;
+            for (let i = 0; i < 8; i++) {
+                let angle = anodeAngle + (i * Math.PI / 4);
+                let sinA = Math.sin(angle);
+                let cosA = Math.cos(angle);
+                
+                if (cosA > -0.2) {
+                    let yPos = sinA * 38;
+                    let xOffset = cosA * 5;
+                    ctx.beginPath();
+                    ctx.moveTo(-40 + xOffset, yPos * 0.6);
+                    ctx.lineTo(-25 + xOffset, yPos);
+                    ctx.stroke();
+                }
+            }
+
+            ctx.fillStyle = "#2d3748";
+            ctx.beginPath();
+            ctx.arc(-35, 0, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function updateAndDrawParticles() {
+            ctx.save();
+            ctx.shadowColor = "#00e5ff";
+            ctx.shadowBlur = 6;
+            ctx.fillStyle = "#00f0ff";
+
+            particles.forEach((p) => {
+                if (p.active) {
+                    if (p.state === 'cloud') {
+                        p.x += (Math.random() - 0.5) * 0.8;
+                        p.y += (Math.random() - 0.5) * 0.8;
+                        p.hoverTimer--;
+                        if (p.hoverTimer <= 0) {
+                            p.state = 'flying';
+                        }
+                    } else if (p.state === 'flying') {
+                        p.x += p.speed;
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 3.8, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (p.x >= 430) {
+                        p.active = false;
+                        for (let k = 0; k < 2; k++) {
+                            photons.push({
+                                x: 430 + (Math.random() - 0.5) * 6,
+                                y: p.y,
+                                vx: (Math.random() - 0.5) * 0.6, 
+                                vy: Math.random() * 0.4 + 0.55,
+                                length: Math.random() * 12 + 22,
+                                amp: Math.random() * 2 + 3.5,
+                                active: true,
+                                life: 1.0
+                            });
+                        }
+                    }
+                }
+            });
+            ctx.restore();
+            particles.filter(p => p.active);
+
+            ctx.save();
+            ctx.shadowColor = "#ff9900"; 
+            ctx.shadowBlur = 8;
+            ctx.strokeStyle = "#ffea00"; 
+            ctx.lineWidth = 2.8;
+
+            photons.forEach(ph => {
+                if (ph.active) {
+                    ph.x += ph.vx;
+                    ph.y += ph.vy;
+                    ph.life -= 0.0035;
+                    
+                    ctx.globalAlpha = Math.max(0, ph.life);
+                    
+                    ctx.beginPath();
+                    let waveLen = ph.length;
+                    for (let step = 0; step <= waveLen; step += 2) {
+                        let trailY = ph.y - step;
+                        let trailX = ph.x - (ph.vx * step) + Math.sin(trailY * 0.25) * ph.amp;
+                        
+                        if (step === 0) {
+                            ctx.moveTo(trailX, trailY);
+                        } else {
+                            ctx.lineTo(trailX, trailY);
+                        }
+                    }
+                    ctx.stroke();
+
+                    if (ph.life <= 0 || ph.y > 285) ph.active = false;
+                }
+            });
+            ctx.restore();
+            photons = photons.filter(ph => ph.active);
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            anodeAngle += isExposing ? 0.22 : 0.04;
+            drawTube();
+            updateAndDrawParticles();
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
